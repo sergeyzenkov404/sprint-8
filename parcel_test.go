@@ -41,7 +41,7 @@ func TestAddGetDelete(t *testing.T) {
 	// добавьте новую посылку в БД, убедитесь в отсутствии ошибки и наличии идентификатора
 	cl, err := store.Add(parcel)
 	require.NoError(t, err)
-	assert.NotZero(t, cl)
+	require.NotZero(t, cl)
 	// get
 	// получите только что добавленную посылку, убедитесь в отсутствии ошибки
 	// проверьте, что значения всех полей в полученном объекте совпадают со значениями полей в переменной parcel
@@ -51,6 +51,7 @@ func TestAddGetDelete(t *testing.T) {
 	assert.Equal(t, parcel.Client, p.Client)
 	assert.Equal(t, parcel.CreatedAt, p.CreatedAt)
 	assert.Equal(t, parcel.Status, p.Status)
+	assert.Equal(t, cl, p.Number)
 	// delete
 	// удалите добавленную посылку, убедитесь в отсутствии ошибки
 	// проверьте, что посылку больше нельзя получить из БД
@@ -58,6 +59,7 @@ func TestAddGetDelete(t *testing.T) {
 	require.NoError(t, err)
 	p, err = store.Get(cl)
 	require.Error(t, err)
+	defer db.Close()
 }
 
 // TestSetAddress проверяет обновление адреса
@@ -82,6 +84,8 @@ func TestSetAddress(t *testing.T) {
 	p, err := store.Get(cl)
 	require.NoError(t, err)
 	assert.Equal(t, newAddress, p.Address)
+	defer db.Close()
+
 }
 
 // TestSetStatus проверяет обновление статуса
@@ -104,7 +108,9 @@ func TestSetStatus(t *testing.T) {
 	// получите добавленную посылку и убедитесь, что статус обновился
 	p, err := store.Get(cl)
 	require.NoError(t, err)
-	assert.Equal(t, "registered", p.Status)
+	assert.Equal(t, parcel.Status, p.Status)
+	defer db.Close()
+
 }
 
 // TestGetByClient проверяет получение посылок по идентификатору клиента
@@ -112,6 +118,7 @@ func TestGetByClient(t *testing.T) {
 	// prepare
 	db, err := sql.Open("sqlite", "tracker.db")
 	store := NewParcelStore(db)
+	defer db.Close()
 
 	parcels := []Parcel{
 		getTestParcel(),
@@ -141,7 +148,7 @@ func TestGetByClient(t *testing.T) {
 	// get by client
 	storedParcels, err := store.GetByClient(client)
 	require.NoError(t, err)
-	assert.Equal(t, len(parcels), len(storedParcels))
+	assert.Len(t, parcels, len(storedParcels))
 	// получите список посылок по идентификатору клиента, сохранённого в переменной client
 	// убедитесь в отсутствии ошибки
 	// убедитесь, что количество полученных посылок совпадает с количеством добавленных
@@ -151,10 +158,7 @@ func TestGetByClient(t *testing.T) {
 		// в parcelMap лежат добавленные посылки, ключ - идентификатор посылки, значение - сама посылка
 		// убедитесь, что все посылки из storedParcels есть в parcelMap
 		// убедитесь, что значения полей полученных посылок заполнены верно
-		assert.Equal(t, parcel.Address, parcelMap[parcel.Number].Address)
-		assert.Equal(t, parcel.Client, parcelMap[parcel.Number].Client)
-		assert.Equal(t, parcel.CreatedAt, parcelMap[parcel.Number].CreatedAt)
-		assert.Equal(t, parcel.Status, parcelMap[parcel.Number].Status)
+		assert.Equal(t, parcel, parcelMap[parcel.Number])
 	}
 
 }
